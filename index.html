@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Master Jiong</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23f5e7c8%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23d9b36c%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%238a6a34%27%2F%3E%3C%2FlinearGradient%3E%3CradialGradient%20id%3D%27bg%27%20cx%3D%27.35%27%20cy%3D%27.3%27%20r%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23232a44%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23070912%27%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27url%28%23bg%29%27%2F%3E%3Cpolyline%20points%3D%2713%2C47%2013%2C18%2029%2C35%2045%2C18%2045%2C47%27%20fill%3D%27none%27%20stroke%3D%27url%28%23g%29%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%2F%3E%3Ccircle%20cx%3D%2752%27%20cy%3D%2720%27%20r%3D%272.4%27%20fill%3D%27%23e8cf96%27%2F%3E%3Ccircle%20cx%3D%2756%27%20cy%3D%2727%27%20r%3D%271.7%27%20fill%3D%27%23e8cf96%27%20opacity%3D%27.75%27%2F%3E%3Ccircle%20cx%3D%2753%27%20cy%3D%2734%27%20r%3D%271.2%27%20fill%3D%27%23e8cf96%27%20opacity%3D%27.5%27%2F%3E%3Ccircle%20cx%3D%2757%27%20cy%3D%2715%27%20r%3D%271.1%27%20fill%3D%27%23e8cf96%27%20opacity%3D%27.55%27%2F%3E%3C%2Fsvg%3E">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scrollbar-width: none; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+  body {
+    background: #000;
+    height: 270svh; /* replaced by JS once the image count is known */
+    overflow-x: hidden;
+    touch-action: pan-y pinch-zoom;
+  }
+  .stage {
+    position: fixed;
+    inset: 0;
+    width: 100dvw;
+    height: 100dvh;
+    overflow: hidden;
+    background: #000;
+  }
+  .stage canvas, .stage img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .stage img {
+    object-fit: cover;
+    object-position: center;
+    user-select: none;
+    -webkit-user-drag: none;
+    will-change: opacity, filter, transform;
+  }
+  #imgB { opacity: 0; }
+  body[data-mode="dom"] canvas { display: none; }
+  body[data-mode="gl"] img { display: none; }
+  /* Phone portrait: auto-landscape (stage rotated 90deg, landscape-sized). */
+  @media (pointer: coarse) and (orientation: portrait) and (max-width: 900px) {
+    .stage {
+      width: 100dvh;
+      height: 100dvw;
+      left: 50%;
+      top: 50%;
+      right: auto;
+      bottom: auto;
+      transform: translate(-50%, -50%) rotate(90deg);
+    }
+  }
+
+  /* Style switcher: frosted glass; show/hide follows the current style:
+     1 blur, 2 dissolve (speckled mask), 3 crossfade, 4 particles (JS). */
+  #switcher {
+    position: fixed;
+    left: 50%;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 6px 20px 8px;
+    border-radius: 999px;
+    background: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04) 55%, rgba(0,0,0,0.10)),
+                rgba(16, 16, 20, 0.30);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.42),
+                inset 0 1px 0 rgba(255, 255, 255, 0.20);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    opacity: 0.6;
+    transition: opacity 0.55s ease, transform 0.55s ease, filter 0.55s ease;
+  }
+  #switcher.idle { opacity: 0; pointer-events: none; }
+  /* 1 = blur out / in */
+  #switcher[data-style="1"].idle {
+    filter: blur(16px);
+    transform: translate(-50%, 4px) scale(1.07);
+  }
+  /* 3 = plain crossfade */
+  #switcher[data-style="3"].idle { transform: translateX(-50%); }
+  /* 4 = capsule fades fast while particles carry it away (JS) */
+  #switcher[data-style="4"] { transition-duration: 0.28s; }
+  /* 2 = dissolve via animated speckled mask */
+  #switcher.dissolve-out { animation: sw-dissolve-out 0.7s ease forwards; }
+  #switcher.dissolve-in { animation: sw-dissolve-in 0.7s ease forwards; }
+  @keyframes sw-dissolve-out {
+    0% {
+      opacity: 0.6; filter: blur(0);
+      -webkit-mask-image: radial-gradient(circle, #000 62%, transparent 63%);
+      mask-image: radial-gradient(circle, #000 62%, transparent 63%);
+      -webkit-mask-size: 5px 5px; mask-size: 5px 5px;
+    }
+    100% {
+      opacity: 0; filter: blur(3px);
+      -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 19%);
+      mask-image: radial-gradient(circle, #000 18%, transparent 19%);
+      -webkit-mask-size: 17px 17px; mask-size: 17px 17px;
+      transform: translate(-50%, 6px);
+    }
+  }
+  @keyframes sw-dissolve-in {
+    0% {
+      opacity: 0; filter: blur(3px);
+      -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 19%);
+      mask-image: radial-gradient(circle, #000 18%, transparent 19%);
+      -webkit-mask-size: 17px 17px; mask-size: 17px 17px;
+      transform: translate(-50%, 6px);
+    }
+    100% {
+      opacity: 0.6; filter: blur(0);
+      -webkit-mask-image: radial-gradient(circle, #000 62%, transparent 63%);
+      mask-image: radial-gradient(circle, #000 62%, transparent 63%);
+      -webkit-mask-size: 5px 5px; mask-size: 5px 5px;
+      transform: translateX(-50%);
+    }
+  }
+  #sw-particles {
+    position: fixed;
+    inset: 0;
+    z-index: 11;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  #sw-particles span {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.65);
+  }
+  #switcher button {
+    position: relative;
+    border: 0;
+    background: transparent;
+    padding: 1px 1px 6px;
+    color: rgba(255, 255, 255, 0.52);
+    font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.35s ease, transform 0.35s ease, text-shadow 0.35s ease;
+  }
+  #switcher button + button::before {
+    content: "";
+    position: absolute;
+    left: -11px;
+    top: 50%;
+    width: 1px;
+    height: 12px;
+    transform: translateY(-58%);
+    background: linear-gradient(to bottom, transparent, rgba(255,255,255,0.22), transparent);
+  }
+  #switcher button::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
+    opacity: 0;
+    transform: translateX(-50%) scale(0.4);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  #switcher button:hover {
+    color: rgba(255, 255, 255, 0.92);
+    transform: translateY(-1px);
+  }
+  #switcher button.active {
+    color: #fff;
+    text-shadow: 0 0 14px rgba(255, 255, 255, 0.55);
+  }
+  #switcher button.active::after {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+</style>
+</head>
+<body data-mode="dom">
+  <main class="stage">
+    <img id="imgA" alt="">
+    <img id="imgB" alt="">
+    <canvas id="gl"></canvas>
+  </main>
+
+  <div id="sw-particles"></div>
+  <nav id="switcher" data-style="2" aria-label="切换样式">
+    <button type="button" data-type="1" title="虚化">虚</button>
+    <button type="button" data-type="2" title="消融">融</button>
+    <button type="button" data-type="3" title="叠化">叠</button>
+    <button type="button" data-type="4" title="粒子消散">粒</button>
+  </nav>
+
+<script>
+(function () {
+  'use strict';
+  // Four styles in one file, chosen by ?type=1..4 (default 2):
+  //   1 = Blur 虚化   2 = Noise Dissolve 消融
+  //   3 = Crossfade 叠化   4 = Disintegration 粒子消散
+  var type = 2;
+  var images = [];
+  var imgCache = {};      // index -> HTMLImageElement (loaded)
+  var imgLoading = {};    // index -> Promise
+  var texCache = {};      // index -> WebGLTexture
+  var domIdx = -1;        // segment currently shown by the DOM renderer
+  var particleIdx = -1;   // image whose colors are in the particle buffer
+  var ready = false;
+  var ticking = false;
+
+  var stage = document.querySelector('.stage');
+  var imgA = document.getElementById('imgA');
+  var imgB = document.getElementById('imgB');
+  var canvas = document.getElementById('gl');
+  var isPhone = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent) ||
+    (window.matchMedia && window.matchMedia('(pointer: coarse) and (max-width: 900px)').matches);
+
+  function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+
+  // ---------- image loading (lazy, ahead of the scroll position) ----------
+  function ensureImage(i) {
+    if (i < 0 || i >= images.length) return Promise.resolve(null);
+    if (imgCache[i]) return Promise.resolve(imgCache[i]);
+    if (imgLoading[i]) return imgLoading[i];
+    imgLoading[i] = new Promise(function (resolve) {
+      var im = new Image();
+      im.onload = function () { imgCache[i] = im; resolve(im); };
+      im.onerror = function () { resolve(null); };
+      im.src = images[i];
+    });
+    return imgLoading[i];
+  }
+
+  // ---------- scroll -> segment mapping ----------
+  function segmentState() {
+    var n = images.length;
+    if (n < 2) return { idx: 0, trans: 0 };
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    var p = max > 0 ? clamp01(window.scrollY / max) : 0;
+    var segCount = n - 1;
+    // +0.35 segment of tail so the last image also gets a hold.
+    var segFloat = Math.min(segCount, p * (segCount + 0.35));
+    var idx = Math.min(segCount - 1, Math.floor(segFloat));
+    var local = segFloat - idx;
+    var HOLD = 0.30; // first 30% of each segment: image holds still
+    var trans = clamp01((local - HOLD) / (1 - HOLD));
+    return { idx: idx, trans: trans };
+  }
+  function phoneRemap(t) {
+    // Inverse-CDF remap so no part of a phone swipe is a dead zone
+    // (only for the noise-based effects, 2 and 4).
+    return isPhone
+      ? clamp01(0.5 + Math.tan((t - 0.5) * 2.0) / (2 * Math.tan(1.0)))
+      : t;
+  }
+  function setBodyHeight() {
+    var segVh = isPhone ? 85 : 170;
+    var segCount = Math.max(1, images.length - 1);
+    document.body.style.height = (100 + segCount * segVh + 40) + 'svh';
+  }
+
+  // ---------- DOM renderer: Type 1 (blur) and Type 3 (crossfade) ----------
+  function renderDom(idx, trans) {
+    if (domIdx !== idx) {
+      domIdx = idx;
+      imgA.src = images[idx];
+      imgB.src = images[idx + 1];
+    }
+    if (type === 1) {
+      imgA.style.opacity = String(1 - trans);
+      imgA.style.filter = 'blur(' + (trans * 28).toFixed(2) + 'px)';
+      imgA.style.transform = 'scale(' + (1.02 + trans * 0.06).toFixed(4) + ')';
+      imgB.style.opacity = String(trans);
+      imgB.style.filter = 'blur(' + ((1 - trans) * 28).toFixed(2) + 'px)';
+      imgB.style.transform = 'scale(' + (1.08 - trans * 0.06).toFixed(4) + ')';
+    } else {
+      imgA.style.opacity = '1';
+      imgA.style.filter = 'none';
+      imgA.style.transform = 'none';
+      imgB.style.opacity = String(trans);
+      imgB.style.filter = 'none';
+      imgB.style.transform = 'none';
+    }
+  }
+
+  // ---------- WebGL renderer: Type 2 (dissolve) and Type 4 (particles) ----------
+  var gl = null, dissolveProg = null, bgProg = null, ptProg = null;
+  var dUni = {}, bgUni = {}, ptUni = {};
+  var quadBuf = null, bgPosLoc = -1, dPosLoc = -1, ptAttrs = [];
+  var gridW = 0, gridH = 0, particleCount = 0, colorBuf = null;
+
+  var QUAD_VERT = [
+    'attribute vec2 aPos;',
+    'varying vec2 vUv;',
+    'void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }'
+  ].join('\n');
+
+  var BG_FRAG = [
+    'precision highp float;',
+    'varying vec2 vUv;',
+    'uniform sampler2D uTex;',
+    'uniform vec2 uRes;',
+    'uniform vec2 uSize;',
+    'uniform float uAlpha;',
+    'void main() {',
+    '  float sa = uRes.x / uRes.y;',
+    '  float ia = uSize.x / uSize.y;',
+    '  vec2 uv = vUv;',
+    '  if (sa > ia) { uv.y = (uv.y - 0.5) * (ia / sa) + 0.5; }',
+    '  else { uv.x = (uv.x - 0.5) * (sa / ia) + 0.5; }',
+    '  vec4 c = texture2D(uTex, uv);',
+    '  gl_FragColor = vec4(c.rgb, uAlpha);',
+    '}'
+  ].join('\n');
+
+  var DISSOLVE_FRAG = [
+    'precision highp float;',
+    'varying vec2 vUv;',
+    'uniform sampler2D uTex1;',
+    'uniform sampler2D uTex2;',
+    'uniform vec2 uRes;',
+    'uniform vec2 uSize1;',
+    'uniform vec2 uSize2;',
+    'uniform float uProgress;',
+    'uniform float uSeed;',
+    'vec2 coverUv(vec2 uv, vec2 imgSize) {',
+    '  float sa = uRes.x / uRes.y;',
+    '  float ia = imgSize.x / imgSize.y;',
+    '  vec2 o = uv;',
+    '  if (sa > ia) { o.y = (uv.y - 0.5) * (ia / sa) + 0.5; }',
+    '  else { o.x = (uv.x - 0.5) * (sa / ia) + 0.5; }',
+    '  return o;',
+    '}',
+    'float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }',
+    'float noise(vec2 p) {',
+    '  vec2 i = floor(p); vec2 f = fract(p);',
+    '  vec2 u = f * f * (3.0 - 2.0 * f);',
+    '  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),',
+    '             mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);',
+    '}',
+    'float fbm(vec2 p) {',
+    '  float v = 0.0; float a = 0.5;',
+    '  for (int i = 0; i < 5; i++) {',
+    '    v += a * noise(p);',
+    '    p = p * 2.03 + vec2(17.3, 9.1);',
+    '    a *= 0.5;',
+    '  }',
+    '  return v;',
+    '}',
+    'void main() {',
+    '  vec4 c1 = texture2D(uTex1, coverUv(vUv, uSize1));',
+    '  vec4 c2 = texture2D(uTex2, coverUv(vUv, uSize2));',
+    '  float aspect = uRes.x / uRes.y;',
+    '  vec2 p = vUv * vec2(aspect, 1.0) + uSeed;',
+    '  float n = fbm(p * 4.5) * 0.72 + fbm(p * 13.0) * 0.28;',
+    '  float grain = hash(floor(gl_FragCoord.xy / 2.0) + uSeed);',
+    '  n = clamp(mix(n, grain, 0.16), 0.0, 1.0);',
+    '  float w = 0.055;',
+    '  float th = mix(-w, 1.0 + w, uProgress);',
+    '  float f = smoothstep(n - w, n + w, th);',
+    '  vec3 col = mix(c1.rgb, c2.rgb, f);',
+    '  col += f * (1.0 - f) * 4.0 * 0.10;',
+    '  gl_FragColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n');
+
+  var PT_VERT = [
+    'attribute vec2 aUv;',
+    'attribute vec3 aColor;',
+    'attribute vec3 aRand;',
+    'uniform float uProgress;',
+    'uniform vec2 uRes;',
+    'uniform vec2 uSize1;',
+    'uniform float uCell;',
+    'varying vec3 vColor;',
+    'varying float vAlpha;',
+    'varying float vQ;',
+    'void main() {',
+    '  float sa = uRes.x / uRes.y;',
+    '  float ia = uSize1.x / uSize1.y;',
+    '  vec2 suv = aUv;',
+    '  if (sa > ia) { suv.y = (aUv.y - 0.5) * (sa / ia) + 0.5; }',
+    '  else { suv.x = (aUv.x - 0.5) * (ia / sa) + 0.5; }',
+    '  suv.y = 1.0 - suv.y;',
+    '  float q = clamp((uProgress - aRand.x) / 0.28, 0.0, 1.0);',
+    '  float qe = q * q * (3.0 - 2.0 * q);',
+    '  float ang = aRand.y * 6.2831853;',
+    '  vec2 dir = normalize(vec2(0.55 + 0.7 * cos(ang), 0.85 + 0.7 * sin(ang)));',
+    '  suv += dir * (qe * (0.18 + 0.30 * aRand.z));',
+    '  suv.x += sin(qe * 9.0 + aRand.y * 40.0) * 0.012 * qe;',
+    '  suv.y += cos(qe * 7.0 + aRand.z * 40.0) * 0.008 * qe;',
+    '  gl_Position = vec4(suv * 2.0 - 1.0, 0.0, 1.0);',
+    '  gl_PointSize = max(1.0, uCell * (1.35 - 0.90 * qe));',
+    '  vColor = aColor;',
+    '  vAlpha = 1.0 - smoothstep(0.45, 1.0, q);',
+    '  vQ = qe;',
+    '}'
+  ].join('\n');
+
+  var PT_FRAG = [
+    'precision highp float;',
+    'varying vec3 vColor;',
+    'varying float vAlpha;',
+    'varying float vQ;',
+    'void main() {',
+    '  float d = length(gl_PointCoord - 0.5);',
+    '  float mask = mix(1.0, smoothstep(0.5, 0.32, d), vQ);',
+    '  gl_FragColor = vec4(vColor, vAlpha * mask);',
+    '}'
+  ].join('\n');
+
+  function compile(t, src) {
+    var s = gl.createShader(t);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+  }
+  function program(vs, fs) {
+    var v = compile(gl.VERTEX_SHADER, vs), f = compile(gl.FRAGMENT_SHADER, fs);
+    if (!v || !f) return null;
+    var p = gl.createProgram();
+    gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+    return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
+  }
+  function textureFor(i) {
+    if (texCache[i]) return texCache[i];
+    var im = imgCache[i];
+    if (!im) return null;
+    var tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+    texCache[i] = tex;
+    return tex;
+  }
+  function evictTextures(idx) {
+    Object.keys(texCache).forEach(function (k) {
+      var i = parseInt(k, 10);
+      if (i < idx - 1 || i > idx + 2) {
+        gl.deleteTexture(texCache[i]);
+        delete texCache[i];
+      }
+    });
+  }
+
+  function hash2(x, y) {
+    var s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  }
+  function noise2(x, y) {
+    var ix = Math.floor(x), iy = Math.floor(y);
+    var fx = x - ix, fy = y - iy;
+    var ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    var a = hash2(ix, iy), b = hash2(ix + 1, iy);
+    var c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  }
+  function fbm2(x, y) {
+    var v = 0, amp = 0.5;
+    for (var i = 0; i < 5; i++) {
+      v += amp * noise2(x, y);
+      x = x * 2.03 + 17.3; y = y * 2.03 + 9.1;
+      amp *= 0.5;
+    }
+    return v;
+  }
+
+  function buildParticleGrid() {
+    gridW = isPhone ? 640 : 1024;
+    gridH = Math.round(gridW * 9 / 16);
+    particleCount = gridW * gridH;
+    var uv = new Float32Array(particleCount * 2);
+    var rand = new Float32Array(particleCount * 3);
+    var i = 0;
+    for (var y = 0; y < gridH; y++) {
+      for (var x = 0; x < gridW; x++, i++) {
+        var u = (x + 0.5) / gridW, v = (y + 0.5) / gridH;
+        uv[i * 2] = u; uv[i * 2 + 1] = v;
+        var n = fbm2(u * (16 / 9) * 4.5, v * 4.5) * 0.8 + Math.random() * 0.2;
+        rand[i * 3] = clamp01(n) * 0.72;
+        rand[i * 3 + 1] = Math.random();
+        rand[i * 3 + 2] = Math.random();
+      }
+    }
+    function attr(name, arr, size, dynamic) {
+      var buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, arr, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+      var loc = gl.getAttribLocation(ptProg, name);
+      ptAttrs.push({ loc: loc, buf: buf, size: size });
+      return buf;
+    }
+    gl.useProgram(ptProg);
+    attr('aUv', uv, 2, false);
+    colorBuf = attr('aColor', new Float32Array(particleCount * 3), 3, true);
+    attr('aRand', rand, 3, false);
+  }
+
+  function updateParticleColors(idx) {
+    var im = imgCache[idx];
+    if (!im || particleIdx === idx) return;
+    var off = document.createElement('canvas');
+    off.width = gridW; off.height = gridH;
+    var ctx = off.getContext('2d');
+    // Cover-crop the image into the 16:9 particle grid.
+    var ia = im.naturalWidth / im.naturalHeight, ga = gridW / gridH;
+    var sw, sh, sx, sy;
+    if (ia > ga) { sh = im.naturalHeight; sw = sh * ga; sx = (im.naturalWidth - sw) / 2; sy = 0; }
+    else { sw = im.naturalWidth; sh = sw / ga; sx = 0; sy = (im.naturalHeight - sh) / 2; }
+    ctx.drawImage(im, sx, sy, sw, sh, 0, 0, gridW, gridH);
+    var data = ctx.getImageData(0, 0, gridW, gridH).data;
+    var col = new Float32Array(particleCount * 3);
+    for (var i = 0; i < particleCount; i++) {
+      col[i * 3] = data[i * 4] / 255;
+      col[i * 3 + 1] = data[i * 4 + 1] / 255;
+      col[i * 3 + 2] = data[i * 4 + 2] / 255;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, colorBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, col);
+    particleIdx = idx;
+  }
+
+  function initGL() {
+    gl = canvas.getContext('webgl', { antialias: false, alpha: false }) ||
+         canvas.getContext('experimental-webgl');
+    if (!gl) return false;
+    dissolveProg = program(QUAD_VERT, DISSOLVE_FRAG);
+    bgProg = program(QUAD_VERT, BG_FRAG);
+    ptProg = program(PT_VERT, PT_FRAG);
+    if (!dissolveProg || !bgProg || !ptProg) return false;
+    ['uTex1', 'uTex2', 'uRes', 'uSize1', 'uSize2', 'uProgress', 'uSeed'].forEach(function (n) {
+      dUni[n] = gl.getUniformLocation(dissolveProg, n);
+    });
+    ['uTex', 'uRes', 'uSize', 'uAlpha'].forEach(function (n) {
+      bgUni[n] = gl.getUniformLocation(bgProg, n);
+    });
+    ['uProgress', 'uRes', 'uSize1', 'uCell'].forEach(function (n) {
+      ptUni[n] = gl.getUniformLocation(ptProg, n);
+    });
+    quadBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    gl.bufferData(gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    bgPosLoc = gl.getAttribLocation(bgProg, 'aPos');
+    dPosLoc = gl.getAttribLocation(dissolveProg, 'aPos');
+    if (type === 4) buildParticleGrid();
+    return true;
+  }
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    canvas.width = Math.round(stage.clientWidth * dpr);
+    canvas.height = Math.round(stage.clientHeight * dpr);
+    if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+
+  function drawQuad(tex, size, alpha) {
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform2f(bgUni.uSize, size[0], size[1]);
+    gl.uniform1f(bgUni.uAlpha, alpha);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function renderGL(idx, trans) {
+    var cur = imgCache[idx], next = imgCache[idx + 1];
+    if (!cur || !next) return;
+    evictTextures(idx);
+    var p = phoneRemap(trans);
+    if (type === 2) {
+      gl.disable(gl.BLEND);
+      gl.useProgram(dissolveProg);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+      gl.enableVertexAttribArray(dPosLoc);
+      gl.vertexAttribPointer(dPosLoc, 2, gl.FLOAT, false, 0, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, textureFor(idx));
+      gl.uniform1i(dUni.uTex1, 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, textureFor(idx + 1));
+      gl.uniform1i(dUni.uTex2, 1);
+      gl.uniform2f(dUni.uRes, canvas.width, canvas.height);
+      gl.uniform2f(dUni.uSize1, cur.naturalWidth, cur.naturalHeight);
+      gl.uniform2f(dUni.uSize2, next.naturalWidth, next.naturalHeight);
+      gl.uniform1f(dUni.uProgress, p);
+      gl.uniform1f(dUni.uSeed, idx * 13.7);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    } else { // type === 4
+      updateParticleColors(idx);
+      gl.useProgram(bgProg);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+      gl.enableVertexAttribArray(bgPosLoc);
+      gl.vertexAttribPointer(bgPosLoc, 2, gl.FLOAT, false, 0, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(bgUni.uTex, 0);
+      gl.uniform2f(bgUni.uRes, canvas.width, canvas.height);
+      gl.disable(gl.BLEND);
+      drawQuad(textureFor(idx + 1), [next.naturalWidth, next.naturalHeight], 1.0);
+      var sharp = 1 - clamp01(p / 0.22);
+      sharp = sharp * sharp * (3 - 2 * sharp);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      if (sharp > 0.001) {
+        drawQuad(textureFor(idx), [cur.naturalWidth, cur.naturalHeight], sharp);
+      }
+      gl.useProgram(ptProg);
+      ptAttrs.forEach(function (a) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, a.buf);
+        gl.enableVertexAttribArray(a.loc);
+        gl.vertexAttribPointer(a.loc, a.size, gl.FLOAT, false, 0, 0);
+      });
+      gl.uniform1f(ptUni.uProgress, p);
+      gl.uniform2f(ptUni.uRes, canvas.width, canvas.height);
+      gl.uniform2f(ptUni.uSize1, 16, 9); // particle grid is 16:9 cover-cropped
+      gl.uniform1f(ptUni.uCell,
+        Math.min(canvas.width / gridW, canvas.height / gridH));
+      gl.drawArrays(gl.POINTS, 0, particleCount);
+    }
+  }
+
+  function render() {
+    ticking = false;
+    if (!ready) return;
+    var st = segmentState();
+    var idx = st.idx;
+    ensureImage(idx); ensureImage(idx + 1);
+    ensureImage(idx + 2); ensureImage(idx + 3);
+    if (!imgCache[idx] || !imgCache[idx + 1]) {
+      Promise.all([ensureImage(idx), ensureImage(idx + 1)]).then(onScroll);
+      if (!imgCache[idx]) return;
+    }
+    if ((type === 2 || type === 4) && gl) renderGL(idx, st.trans);
+    else renderDom(idx, st.trans);
+  }
+  function onScroll() {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(render);
+    }
+  }
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', function () { resize(); onScroll(); }, { passive: true });
+  window.addEventListener('orientationchange', function () {
+    setTimeout(function () { resize(); render(); }, 60);
+  });
+
+  // Phone: first tap tries fullscreen + landscape lock (Android).
+  if (isPhone) {
+    document.addEventListener('click', function tryLandscape() {
+      document.removeEventListener('click', tryLandscape);
+      var el = document.documentElement;
+      if (el.requestFullscreen) {
+        el.requestFullscreen().then(function () {
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(function () {});
+          }
+        }).catch(function () {});
+      }
+    });
+  }
+
+  function start() {
+    setBodyHeight();
+    if (type === 2 || type === 4) {
+      if (initGL()) {
+        document.body.dataset.mode = 'gl';
+        resize();
+      } else {
+        type = 3; // WebGL unavailable: fall back to crossfade
+      }
+    }
+    ready = true;
+    updateSwitcher();
+    ensureImage(0); ensureImage(1); ensureImage(2);
+    Promise.all([ensureImage(0), ensureImage(1)]).then(render);
+    render();
+  }
+
+
+  // ---------- minimal style switcher (auto-hides when idle) ----------
+  var switcher = document.getElementById('switcher');
+  var switchBtns = switcher.querySelectorAll('button');
+  var idleTimer = null;
+  var swVisible = true;
+  var swParticles = document.getElementById('sw-particles');
+  function updateSwitcher() {
+    switcher.dataset.style = String(type);
+    switchBtns.forEach(function (b) {
+      b.classList.toggle('active', parseInt(b.dataset.type, 10) === type);
+    });
+  }
+  // Type 4: the capsule breaks into particles (out) or gathers from them (in).
+  function particleBurst(converge) {
+    var r = switcher.getBoundingClientRect();
+    for (var i = 0; i < 80; i++) {
+      var s = document.createElement('span');
+      var size = 1.5 + Math.random() * 2.5;
+      var x = r.left + Math.random() * r.width;
+      var y = r.top + Math.random() * r.height;
+      var dx = 30 + Math.random() * 90;   // drift up and to the right,
+      var dy = -(25 + Math.random() * 75); // like the page particles
+      s.style.width = s.style.height = size + 'px';
+      s.style.left = x + 'px';
+      s.style.top = y + 'px';
+      swParticles.appendChild(s);
+      var from = converge
+        ? [{ transform: 'translate(' + dx + 'px,' + dy + 'px)', opacity: 0 },
+           { transform: 'translate(0,0)', opacity: 0.95, offset: 0.75 },
+           { transform: 'translate(0,0)', opacity: 0 }]
+        : [{ transform: 'translate(0,0)', opacity: 0.95 },
+           { transform: 'translate(' + dx + 'px,' + dy + 'px)', opacity: 0 }];
+      var anim = s.animate(from, {
+        duration: 650 + Math.random() * 450,
+        easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
+        delay: Math.random() * 120
+      });
+      anim.onfinish = (function (el) { return function () { el.remove(); }; })(s);
+    }
+  }
+  function hideSwitcher() {
+    if (!swVisible) return;
+    swVisible = false;
+    if (type === 2) {
+      switcher.classList.remove('dissolve-in');
+      switcher.classList.add('dissolve-out');
+      switcher.addEventListener('animationend', function done() {
+        switcher.removeEventListener('animationend', done);
+        if (!swVisible) switcher.classList.add('idle');
+        switcher.classList.remove('dissolve-out');
+      });
+    } else {
+      if (type === 4) particleBurst(false);
+      switcher.classList.add('idle'); // 1: blur, 3: crossfade, 4: fast fade
+    }
+  }
+  function showSwitcher() {
+    if (!swVisible) {
+      swVisible = true;
+      switcher.classList.remove('idle', 'dissolve-out');
+      if (type === 2) {
+        switcher.classList.add('dissolve-in');
+        switcher.addEventListener('animationend', function done() {
+          switcher.removeEventListener('animationend', done);
+          switcher.classList.remove('dissolve-in');
+        });
+      } else if (type === 4) {
+        particleBurst(true);
+      }
+    }
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(hideSwitcher, 1000);
+  }
+  function switchType(n) {
+    if (!ready || n === type) { updateSwitcher(); return; }
+    type = n;
+    if (n === 2 || n === 4) {
+      if (!gl && !initGL()) {
+        type = 3; // WebGL unavailable: fall back to crossfade
+        document.body.dataset.mode = 'dom';
+        domIdx = -1;
+      } else {
+        if (n === 4 && !particleCount) buildParticleGrid();
+        particleIdx = -1;
+        document.body.dataset.mode = 'gl';
+        resize();
+      }
+    } else {
+      document.body.dataset.mode = 'dom';
+      domIdx = -1;
+    }
+    try {
+      history.replaceState(null, '', '?type=' + type);
+    } catch (e) {}
+    updateSwitcher();
+    showSwitcher();
+    render();
+  }
+  switchBtns.forEach(function (b) {
+    b.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      switchType(parseInt(b.dataset.type, 10));
+    });
+  });
+  window.addEventListener('mousemove', showSwitcher, { passive: true });
+  window.addEventListener('touchstart', showSwitcher, { passive: true });
+  window.addEventListener('keydown', function (ev) {
+    var n = parseInt(ev.key, 10);
+    if ([1, 2, 3, 4].includes(n)) switchType(n);
+  });
+  showSwitcher();
+
+  // All four styles are in this one file. Pick with ?type=1..4 in the URL
+  // (1=Blur, 2=Dissolve, 3=Crossfade, 4=Disintegration); default is 2.
+  var qType = parseInt(new URLSearchParams(location.search).get('type') || '', 10);
+  var configPromise = Promise.resolve([1, 2, 3, 4].includes(qType) ? qType : 2);
+
+  var manifestPromise = fetch('manifest.json', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      var list = Array.isArray(j) ? j : (j && j.images);
+      return (list && list.length) ? list : ['images/img-1.jpg', 'images/img-2.jpg'];
+    })
+    .catch(function () { return ['images/img-1.jpg', 'images/img-2.jpg']; });
+
+  Promise.all([configPromise, manifestPromise]).then(function (res) {
+    type = res[0];
+    images = res[1];
+    start();
+  });
+})();
+</script>
+</body>
+</html>
