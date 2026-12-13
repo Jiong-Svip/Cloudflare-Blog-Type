@@ -1,5 +1,7 @@
 # Scroll Image Transitions
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Jiong-Svip/Cloudflare-Blog-Type)
+
 一个纯静态的多图滚动过渡页面：滚动时图片之间以四种效果衔接，全部集成在一个 `index.html` 里，无构建、无依赖，可直接部署到 Cloudflare Pages、GitHub Pages 或任意静态托管。
 
 ## 四种样式
@@ -15,7 +17,7 @@
 
 ## 快速开始
 
-把 `index.html`、`manifest.json`、`images/` 一起部署到任意静态托管即可，例如 Cloudflare Pages 控制台拖拽上传。
+点上方 **Deploy to Cloudflare** 按钮即可一键部署到你自己的 Cloudflare 账号（会先把仓库克隆到你的 GitHub，再连接 Cloudflare 完成部署）。也可以把 `index.html`、`manifest.json`、`images/` 一起部署到任意静态托管，例如 Cloudflare Pages 控制台拖拽上传。
 
 本地预览（需要 HTTP 服务，浏览器不允许 `file://` 读取清单）：
 
